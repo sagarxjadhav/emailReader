@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>MailFlow</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0a0a0f; --surface:#13131a; --surface2:#1a1a24; --surface3:#21212e;
+    --surface4:#2a2a3a; --border:rgba(255,255,255,0.06); --border2:rgba(255,255,255,0.1);
+    --accent:#7c6fff; --accent2:#a78bfa; --accent3:rgba(124,111,255,0.15);
+    --text:#eeeef5; --text2:#8888a0; --text3:#4a4a62;
+    --tick1:#6060788; --tick2:#7c6fff; --danger:#ff4f6a; --green:#22d3a0;
+    --glow:rgba(124,111,255,0.12);
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);overflow:hidden;
+    padding-left:var(--safe-left);padding-right:var(--safe-right);}
+
+  /* ── AUTH ── */
+  #auth-screen{height:100vh;height:100dvh;min-height:100vh;min-height:100dvh;
+    padding-top:var(--safe-top);padding-bottom:var(--safe-bottom);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 25% 15%,rgba(124,111,255,.18) 0%,transparent 55%),
+               radial-gradient(ellipse at 75% 85%,rgba(167,139,250,.12) 0%,transparent 55%),var(--bg);}
+  .auth-logo{font-family:'Playfair Display',serif;font-size:3rem;margin-bottom:.4rem;letter-spacing:-.02em;}
+  .auth-logo span{color:var(--accent2);}
+  .auth-sub{color:var(--text2);font-size:.9rem;margin-bottom:.5rem;letter-spacing:.04em;}
+  .auth-note{color:var(--text3);font-size:.76rem;margin-bottom:2.8rem;text-align:center;max-width:280px;line-height:1.8;}
+  .google-btn{display:flex;align-items:center;gap:.9rem;background:#fff;color:#3c4043;
+    border:none;border-radius:14px;padding:.9rem 2.2rem;font-size:.95rem;font-weight:500;
+    cursor:pointer;box-shadow:0 8px 32px rgba(0,0,0,.4);transition:transform .15s,box-shadow .15s;}
+  .google-btn:hover{transform:translateY(-2px);box-shadow:0 12px 40px rgba(0,0,0,.5);}
+  .google-btn:active{transform:scale(.97);}
+  .google-btn svg{width:20px;height:20px;flex-shrink:0;}
+
+  /* ── APP ── */
+  #app{display:none;height:100vh;flex-direction:column;}
+  #app.visible{display:flex;}
+
+  /* ── TOPBAR ── */
+  .topbar{display:flex;align-items:center;gap:.75rem;padding:.8rem 1rem;
+    padding-top:calc(.8rem + var(--safe-top));
+    background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0;}
+  .topbar-title{font-family:'Playfair Display',serif;font-size:1.35rem;flex:1;letter-spacing:-.01em;}
+  .topbar-title span{color:var(--accent2);}
+  .compose-btn{background:var(--accent);color:#fff;border:none;border-radius:10px;
+    padding:.48rem 1rem;font-size:.83rem;font-weight:500;cursor:pointer;
+    display:flex;align-items:center;gap:.4rem;transition:background .2s,transform .1s;
+    box-shadow:0 2px 12px rgba(124,111,255,.3);}
+  .compose-btn:hover{background:#8f7fff;}
+  .compose-btn:active{transform:scale(.95);}
+  .topbar-right{display:flex;align-items:center;gap:.5rem;}
+  .icon-btn{background:none;border:1px solid var(--border);border-radius:9px;
+    width:34px;height:34px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+    color:var(--text3);transition:all .2s;position:relative;}
+  .icon-btn:hover{background:var(--surface2);color:var(--text2);border-color:var(--border2);}
+  .icon-btn svg{width:16px;height:16px;}
+  .ej-dot{position:absolute;top:-2px;right:-2px;width:7px;height:7px;border-radius:50%;
+    border:1.5px solid var(--surface);transition:background .3s;}
+  .ej-dot.ok{background:var(--green);}
+  .ej-dot.warn{background:#f59e0b;}
+  .avatar{width:32px;height:32px;border-radius:50%;object-fit:cover;cursor:pointer;
+    border:2px solid var(--border2);transition:border-color .2s;}
+  .avatar:hover{border-color:var(--accent2);}
+
+  /* ── LAYOUT ── */
+  .main{display:flex;flex:1;overflow:hidden;}
+
+  /* ── SIDEBAR ── */
+  .sidebar{width:290px;background:var(--surface);border-right:1px solid var(--border);
+    display:flex;flex-direction:column;overflow:hidden;}
+  @media(max-width:640px){
+    .sidebar{width:100%;position:absolute;z-index:50;height:100%;transition:transform .28s cubic-bezier(.4,0,.2,1);}
+    .sidebar.hidden{transform:translateX(-100%);}
+  }
+  .sidebar-search{padding:.75rem;border-bottom:1px solid var(--border);}
+  .sidebar-search input{width:100%;background:var(--surface2);border:1px solid var(--border);
+    border-radius:9px;padding:.52rem .85rem;color:var(--text);font-size:.88rem;outline:none;
+    transition:border-color .2s,background .2s;}
+  .sidebar-search input:focus{border-color:var(--accent);background:var(--surface3);}
+  .sidebar-search input::placeholder{color:var(--text3);}
+  .tabs{display:flex;border-bottom:1px solid var(--border);padding:0 .4rem;}
+  .tab{flex:1;padding:.65rem .4rem;font-size:.78rem;font-weight:500;color:var(--text3);cursor:pointer;
+    text-align:center;border-bottom:2px solid transparent;transition:all .2s;}
+  .tab.active{color:var(--accent2);border-bottom-color:var(--accent2);}
+  .thread-list{flex:1;overflow-y:auto;}
+  .thread-list::-webkit-scrollbar{width:3px;}
+  .thread-list::-webkit-scrollbar-thumb{background:var(--surface4);border-radius:3px;}
+  .thread-item{display:flex;align-items:flex-start;gap:.7rem;padding:.85rem .9rem;
+    border-bottom:1px solid var(--border);cursor:pointer;transition:background .12s;position:relative;}
+  .thread-item:hover{background:var(--surface2);}
+  .thread-item.active{background:var(--surface3);}
+  .thread-item.unread .thread-sender{font-weight:600;color:var(--text);}
+  .thread-item.unread::before{content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);
+    width:3px;height:55%;background:var(--accent);border-radius:0 3px 3px 0;}
+  .thread-av{width:36px;height:36px;border-radius:50%;flex-shrink:0;
+    display:flex;align-items:center;justify-content:center;font-weight:600;font-size:.8rem;color:#fff;}
+  .thread-info{flex:1;min-width:0;}
+  .thread-sender{font-size:.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text2);}
+  .thread-subj{font-size:.76rem;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:.12rem;}
+  .thread-right{display:flex;flex-direction:column;align-items:flex-end;gap:.3rem;flex-shrink:0;}
+  .thread-time{font-size:.7rem;color:var(--text3);}
+  .unread-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);}
+
+  /* ── CHAT PANE ── */
+  .chat-pane{flex:1;display:flex;flex-direction:column;overflow:hidden;
+    background:radial-gradient(ellipse at 80% 10%,rgba(124,111,255,.04) 0%,transparent 45%),var(--bg);}
+  .chat-header{padding:.8rem 1rem;border-bottom:1px solid var(--border);
+    background:var(--surface);display:flex;align-items:center;gap:.7rem;}
+  .back-btn{display:none;background:none;border:none;color:var(--text2);cursor:pointer;font-size:1.15rem;padding:.2rem;}
+  @media(max-width:640px){.back-btn{display:block;}}
+  .chat-header-info{flex:1;min-width:0;}
+  .chat-header-top{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;}
+  .chat-header-name{font-weight:600;font-size:.92rem;}
+  .real-badge{font-size:.62rem;background:rgba(34,211,160,.1);color:var(--green);
+    padding:.12rem .4rem;border-radius:20px;border:1px solid rgba(34,211,160,.2);}
+  .chat-header-email{font-size:.75rem;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:.1rem;}
+  .chat-header-subj{font-size:.8rem;color:var(--text2);margin-top:.08rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .chat-messages{flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:.55rem;}
+  .chat-messages::-webkit-scrollbar{width:3px;}
+  .chat-messages::-webkit-scrollbar-thumb{background:var(--surface4);border-radius:3px;}
+  .msg-row{display:flex;flex-direction:column;max-width:74%;}
+  .msg-row.sent{align-self:flex-end;align-items:flex-end;}
+  .msg-row.recv{align-self:flex-start;align-items:flex-start;}
+  .msg-sender-name{font-size:.7rem;color:var(--text3);margin-bottom:.18rem;padding:0 .45rem;}
+  .bubble{padding:.6rem .9rem;border-radius:16px;font-size:.88rem;line-height:1.55;word-break:break-word;}
+  .msg-row.sent .bubble{background:var(--accent);color:#fff;border-bottom-right-radius:3px;
+    box-shadow:0 2px 12px rgba(124,111,255,.25);}
+  .msg-row.recv .bubble{background:var(--surface2);color:var(--text);border-bottom-left-radius:3px;
+    border:1px solid var(--border);}
+  .msg-meta{display:flex;align-items:center;gap:.28rem;font-size:.66rem;color:var(--text3);
+    margin-top:.18rem;padding:0 .35rem;}
+  .ticks{display:flex;align-items:center;}
+  .ticks svg{width:13px;height:13px;}
+  .ticks.single svg{stroke:var(--text3);fill:none;}
+  .ticks.double svg{stroke:var(--accent2);fill:none;}
+  .compose-bar{padding:.75rem;padding-bottom:calc(.75rem + var(--safe-bottom));
+    border-top:1px solid var(--border);background:var(--surface);
+    display:flex;align-items:flex-end;gap:.55rem;}
+  .compose-bar textarea{flex:1;background:var(--surface2);border:1px solid var(--border);
+    border-radius:12px;padding:.65rem .85rem;color:var(--text);font-family:'DM Sans',sans-serif;
+    font-size:.88rem;resize:none;outline:none;max-height:120px;min-height:40px;
+    line-height:1.45;transition:border-color .2s,background .2s;overflow-y:auto;}
+  .compose-bar textarea:focus{border-color:var(--accent);background:var(--surface3);}
+  .compose-bar textarea::placeholder{color:var(--text3);}
+  .send-btn{background:var(--accent);color:#fff;border:none;border-radius:11px;
+    width:40px;height:40px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+    transition:background .2s,transform .1s;flex-shrink:0;box-shadow:0 2px 10px rgba(124,111,255,.3);}
+  .send-btn:hover{background:#8f7fff;}
+  .send-btn:active{transform:scale(.9);}
+  .empty-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:.9rem;color:var(--text3);}
+  .empty-state svg{width:52px;height:52px;opacity:.2;}
+  .empty-state p{font-size:.88rem;}
+
+  /* ── MODALS ── */
+  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:100;
+    align-items:flex-end;justify-content:center;backdrop-filter:blur(4px);}
+  .modal-overlay.open{display:flex;}
+  .modal{background:var(--surface);border-radius:22px 22px 0 0;width:100%;max-width:480px;
+    padding:1.4rem 1.4rem 2rem;padding-bottom:calc(2rem + var(--safe-bottom));
+    border-top:1px solid var(--border2);animation:slideUp .28s cubic-bezier(.4,0,.2,1);}
+  @media(min-width:640px){.modal-overlay{align-items:center;}.modal{border-radius:20px;}}
+  @keyframes slideUp{from{transform:translateY(28px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+  .modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.1rem;}
+  .modal-header h3{font-family:'Playfair Display',serif;font-size:1.15rem;letter-spacing:-.01em;}
+  .modal-close{background:var(--surface3);border:none;color:var(--text2);cursor:pointer;
+    width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:1rem;transition:background .2s,color .2s;}
+  .modal-close:hover{background:var(--surface4);color:var(--text);}
+  .field{margin-bottom:.85rem;}
+  .field label{font-size:.72rem;color:var(--text3);display:block;margin-bottom:.32rem;
+    letter-spacing:.06em;text-transform:uppercase;font-weight:500;}
+  .field input,.field textarea{width:100%;background:var(--surface2);border:1px solid var(--border);
+    border-radius:10px;padding:.62rem .85rem;color:var(--text);font-family:'DM Sans',sans-serif;
+    font-size:.88rem;outline:none;transition:border-color .2s,background .2s;}
+  .field input:focus,.field textarea:focus{border-color:var(--accent);background:var(--surface3);}
+  .field input::placeholder{color:var(--text3);}
+  .field textarea{resize:vertical;min-height:96px;}
+  .modal-btn{width:100%;background:var(--accent);color:#fff;border:none;border-radius:11px;
+    padding:.82rem;font-size:.95rem;font-weight:500;cursor:pointer;margin-top:.4rem;
+    transition:background .2s,opacity .2s,transform .1s;
+    box-shadow:0 3px 16px rgba(124,111,255,.3);}
+  .modal-btn:hover{background:#8f7fff;}
+  .modal-btn:active{transform:scale(.98);}
+  .modal-btn:disabled{opacity:.45;cursor:not-allowed;}
+  .modal-btn.ghost{background:transparent;color:var(--text2);box-shadow:none;
+    border:1px solid var(--border);margin-top:.55rem;}
+  .modal-btn.ghost:hover{background:var(--surface2);color:var(--text);}
+  .modal-btn.red{background:transparent;color:var(--danger);box-shadow:none;
+    border:1px solid rgba(255,79,106,.2);margin-top:.55rem;}
+  .modal-btn.red:hover{background:rgba(255,79,106,.08);}
+  .error-msg{color:var(--danger);font-size:.78rem;margin-top:.4rem;}
+
+  /* ── SETUP MODAL SPECIAL ── */
+  .setup-banner{border-radius:12px;padding:.85rem 1rem;margin-bottom:1.1rem;
+    display:flex;align-items:flex-start;gap:.75rem;}
+  .setup-banner.configured{background:rgba(34,211,160,.08);border:1px solid rgba(34,211,160,.18);}
+  .setup-banner.not-configured{background:rgba(124,111,255,.08);border:1px solid rgba(124,111,255,.18);}
+  .setup-banner-icon{font-size:1.3rem;flex-shrink:0;margin-top:.05rem;}
+  .setup-banner-text{flex:1;}
+  .setup-banner-title{font-size:.85rem;font-weight:600;margin-bottom:.2rem;}
+  .setup-banner.configured .setup-banner-title{color:var(--green);}
+  .setup-banner.not-configured .setup-banner-title{color:var(--accent2);}
+  .setup-banner-desc{font-size:.76rem;color:var(--text3);line-height:1.6;}
+  .setup-banner-desc a{color:var(--accent2);text-decoration:none;}
+  .setup-banner-desc a:hover{text-decoration:underline;}
+  .setup-divider{height:1px;background:var(--border);margin:1rem 0;}
+  .field-group{background:var(--surface2);border-radius:12px;border:1px solid var(--border);overflow:hidden;margin-bottom:.85rem;}
+  .field-group-item{padding:.8rem 1rem;border-bottom:1px solid var(--border);position:relative;}
+  .field-group-item:last-child{border-bottom:none;}
+  .field-group-item label{font-size:.68rem;color:var(--text3);display:block;margin-bottom:.28rem;
+    letter-spacing:.07em;text-transform:uppercase;font-weight:500;}
+  .field-group-item input{width:100%;background:transparent;border:none;
+    color:var(--text);font-family:'DM Sans',sans-serif;font-size:.9rem;outline:none;}
+  .field-group-item input::placeholder{color:var(--text3);}
+  .field-group-item .hint{font-size:.68rem;color:var(--text3);margin-top:.22rem;}
+  .field-group-item .hint a{color:var(--accent2);text-decoration:none;}
+
+  /* ── TOAST ── */
+  .toast{position:fixed;bottom:calc(1.5rem + var(--safe-bottom));left:50%;transform:translateX(-50%) translateY(20px);
+    background:var(--surface3);color:var(--text);padding:.65rem 1.3rem;
+    border-radius:12px;font-size:.83rem;opacity:0;transition:all .28s;z-index:300;
+    white-space:nowrap;border:1px solid var(--border2);
+    box-shadow:0 8px 24px rgba(0,0,0,.4);}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  /* ── LOADER ── */
+  .loader{display:flex;align-items:center;justify-content:center;height:100vh;height:100dvh;flex-direction:column;gap:1rem;
+    padding-top:var(--safe-top);padding-bottom:var(--safe-bottom);box-sizing:border-box;}
+  .spinner{width:34px;height:34px;border:2.5px solid var(--surface3);border-top-color:var(--accent);
+    border-radius:50%;animation:spin .75s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .loader p{color:var(--text3);font-size:.83rem;}
+</style>
+</head>
+<body>
+
+<div id="loader" class="loader"><div class="spinner"></div><p>Loading MailFlow…</p></div>
+
+<!-- AUTH -->
+<div id="auth-screen" style="display:none">
+  <div class="auth-logo">Mail<span>Flow</span></div>
+  <p class="auth-sub">Real emails. Live read receipts.</p>
+  <p class="auth-note">✓ sent &nbsp;·&nbsp; <span style="color:var(--accent2)">✓✓</span> opened by recipient</p>
+  <button class="google-btn" onclick="signInWithGoogle()">
+    <svg viewBox="0 0 48 48">
+      <path fill="#EA4335" d="M24 9.5c3.14 0 5.95 1.08 8.17 2.86l6.1-6.1C34.46 2.82 29.52.5 24 .5 14.83.5 7.05 6.14 3.82 14.13l7.1 5.52C12.57 13.14 17.85 9.5 24 9.5z"/>
+      <path fill="#4285F4" d="M46.9 24.55c0-1.64-.15-3.22-.42-4.75H24v8.99h12.87c-.56 2.98-2.24 5.5-4.78 7.2l7.34 5.7c4.28-3.95 6.47-9.77 6.47-17.14z"/>
+      <path fill="#FBBC05" d="M10.92 28.35A14.5 14.5 0 0 1 9.5 24c0-1.51.26-2.97.72-4.35L3.12 14.13A23.48 23.48 0 0 0 .5 24c0 3.78.9 7.36 2.62 10.52l7.8-6.17z"/>
+      <path fill="#34A853" d="M24 47.5c5.52 0 10.15-1.82 13.53-4.96l-7.34-5.7c-1.83 1.23-4.17 1.96-6.19 1.96-6.15 0-11.43-3.64-13.08-8.65l-7.1 5.52C7.05 41.86 14.83 47.5 24 47.5z"/>
+    </svg>
+    Continue with Google
+  </button>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="topbar">
+    <div class="topbar-title">Mail<span>Flow</span></div>
+    <button class="compose-btn" onclick="openCompose()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+      </svg>
+      Compose
+    </button>
+    <div class="topbar-right">
+      <button class="icon-btn" onclick="openSettings()" title="EmailJS Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+        <span class="ej-dot warn" id="ej-dot"></span>
+      </button>
+      <img id="user-avatar" class="avatar" src="" alt="You" title="Sign out" onclick="signOut()">
+    </div>
+  </div>
+  <div class="main">
+    <div class="sidebar" id="sidebar">
+      <div class="sidebar-search">
+        <input type="text" placeholder="Search messages…" id="search-input" oninput="filterThreads()">
+      </div>
+      <div class="tabs">
+        <div class="tab active" onclick="setTab('inbox',this)">Inbox</div>
+        <div class="tab" onclick="setTab('sent',this)">Sent</div>
+        <div class="tab" onclick="setTab('all',this)">All</div>
+      </div>
+      <div class="thread-list" id="thread-list"></div>
+    </div>
+    <div class="chat-pane">
+      <div class="empty-state" id="empty-state">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1">
+          <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+          <polyline points="22,6 12,13 2,6"/>
+        </svg>
+        <p>Select a conversation</p>
+      </div>
+      <div id="chat-view" style="display:none;flex-direction:column;height:100%">
+        <div class="chat-header">
+          <button class="back-btn" onclick="closeChat()">&#8592;</button>
+          <div class="chat-header-info">
+            <div class="chat-header-top">
+              <span class="chat-header-name" id="chat-name"></span>
+              <span class="real-badge">✉️ Real Email</span>
+            </div>
+            <div class="chat-header-email" id="chat-email"></div>
+            <div class="chat-header-subj" id="chat-subj"></div>
+          </div>
+        </div>
+        <div class="chat-messages" id="chat-messages"></div>
+        <div class="compose-bar">
+          <textarea id="reply-input" placeholder="Reply…" rows="1"
+            onkeydown="handleReplyKey(event)" oninput="autoResize(this)"></textarea>
+          <button class="send-btn" onclick="sendReply()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" width="17" height="17">
+              <path d="M22 2L11 13"/><path d="M22 2L15 22 11 13 2 9l20-7z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- COMPOSE MODAL -->
+<div class="modal-overlay" id="compose-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>New Message</h3>
+      <button class="modal-close" onclick="closeCompose()">✕</button>
+    </div>
+    <div class="field"><label>To</label><input type="email" id="to-input" placeholder="recipient@gmail.com"></div>
+    <div class="field"><label>Subject</label><input type="text" id="subject-input" placeholder="Subject"></div>
+    <div class="field"><label>Message</label><textarea id="body-input" placeholder="Write your message…"></textarea></div>
+    <div id="compose-error" class="error-msg"></div>
+    <button class="modal-btn" id="send-btn-modal" onclick="sendEmail()">Send Email ✉️</button>
+  </div>
+</div>
+
+<!-- EMAILJS SETUP MODAL -->
+<div class="modal-overlay" id="setup-modal">
+  <div class="modal" style="max-height:92vh;overflow-y:auto;">
+
+    <div class="modal-header">
+      <h3>Email Settings</h3>
+      <button class="modal-close" id="setup-close-btn" onclick="closeSetup()">✕</button>
+    </div>
+
+    <!-- Dynamic status banner -->
+    <div id="setup-banner"></div>
+
+    <!-- Grouped credential fields -->
+    <div class="field-group">
+      <div class="field-group-item">
+        <label>Public Key</label>
+        <input type="text" id="ej-pubkey" placeholder="e.g. aBcDeFgHiJkLmNoP" autocomplete="off" spellcheck="false">
+        <div class="hint">EmailJS → <a href="https://dashboard.emailjs.com/admin/account" target="_blank">Account → General</a></div>
+      </div>
+      <div class="field-group-item">
+        <label>Service ID</label>
+        <input type="text" id="ej-service" placeholder="e.g. service_xxxxxxx" autocomplete="off" spellcheck="false">
+        <div class="hint">EmailJS → <a href="https://dashboard.emailjs.com/admin" target="_blank">Email Services</a> tab</div>
+      </div>
+      <div class="field-group-item">
+        <label>Template ID</label>
+        <input type="text" id="ej-template" placeholder="e.g. template_xxxxxxx" autocomplete="off" spellcheck="false">
+        <div class="hint">EmailJS → <a href="https://dashboard.emailjs.com/admin/templates" target="_blank">Email Templates</a> tab</div>
+      </div>
+    </div>
+
+    <div id="setup-error" class="error-msg" style="margin-bottom:.5rem"></div>
+
+    <button class="modal-btn" onclick="saveEmailJSConfig()">
+      <span id="save-btn-text">Save & Activate</span>
+    </button>
+    <button class="modal-btn ghost" id="setup-skip-btn" onclick="closeSetup()">Add Later</button>
+    <button class="modal-btn red" id="setup-clear-btn" onclick="clearEmailJSConfig()" style="display:none">
+      Remove Credentials
+    </button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+
+<script type="module">
+import { initializeApp }   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut as fbSignOut }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, addDoc, query, where, orderBy,
+  onSnapshot, doc, updateDoc, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// ── Firebase ─────────────────────────────────────────
+const firebaseConfig = {
+  apiKey: "AIzaSyA77Bpk8OBF4Gz7RpdHBy_gENo7oczH2qo",
+  authDomain: "esender-cea08.firebaseapp.com",
+  projectId: "esender-cea08",
+  storageBucket: "esender-cea08.firebasestorage.app",
+  messagingSenderId: "311971260796",
+  appId: "1:311971260796:web:1dfbe8bf12cfd9d08a1cf9",
+  measurementId: "G-XEZJP0G5QQ"
+};
+const app  = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db   = getFirestore(app);
+
+// ── EmailJS config stored in localStorage ────────────
+const LS_KEY = 'mailflow_ej_v2';
+
+function loadCfg()  { try { return JSON.parse(localStorage.getItem(LS_KEY))||{}; } catch { return {}; } }
+function saveCfg(c) { localStorage.setItem(LS_KEY, JSON.stringify(c)); }
+function hasCfg()   { const c=loadCfg(); return !!(c.publicKey&&c.serviceId&&c.templateId); }
+
+function syncEJDot() {
+  const dot = document.getElementById('ej-dot');
+  if (hasCfg()) { dot.className='ej-dot ok'; dot.title='EmailJS active ✓'; }
+  else           { dot.className='ej-dot warn'; dot.title='EmailJS not configured'; }
+}
+function initEJ() {
+  const c = loadCfg();
+  if (c.publicKey) window.emailjs.init(c.publicKey);
+  syncEJDot();
+}
+
+// ── State ─────────────────────────────────────────────
+let currentUser, unsubMessages=null, unsubThreads=null;
+let activeThread=null, allThreads=[], currentTab='inbox';
+let isFirstOpen=false;
+
+const loader     = document.getElementById('loader');
+const authScreen = document.getElementById('auth-screen');
+const appEl      = document.getElementById('app');
+const threadList = document.getElementById('thread-list');
+const chatView   = document.getElementById('chat-view');
+const emptyState = document.getElementById('empty-state');
+const chatMsgs   = document.getElementById('chat-messages');
+
+// ── Auth ──────────────────────────────────────────────
+onAuthStateChanged(auth, async user => {
+  loader.style.display = 'none';
+  if (user) {
+    currentUser = user;
+    authScreen.style.display = 'none';
+    appEl.classList.add('visible');
+    document.getElementById('user-avatar').src = user.photoURL||'';
+    initEJ();
+    await handleTrackingPixel();
+    listenThreads();
+    if (!hasCfg()) setTimeout(()=>openSetup(true), 700);
+  } else {
+    authScreen.style.display = 'flex';
+    appEl.classList.remove('visible');
+  }
+});
+
+window.signInWithGoogle = async () => {
+  try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+  catch(e) { showToast('Sign-in failed: '+e.message); }
+};
+window.signOut = async () => {
+  await fbSignOut(auth);
+  allThreads=[]; threadList.innerHTML='';
+};
+
+// ── Setup modal ───────────────────────────────────────
+window.openSettings = () => openSetup(false);
+
+function openSetup(isFirst) {
+  isFirstOpen = isFirst;
+  const cfg = loadCfg();
+  const configured = hasCfg();
+
+  // Fill inputs
+  document.getElementById('ej-pubkey').value   = cfg.publicKey  || '';
+  document.getElementById('ej-service').value  = cfg.serviceId  || '';
+  document.getElementById('ej-template').value = cfg.templateId || '';
+  document.getElementById('setup-error').textContent = '';
+
+  // Banner
+  const banner = document.getElementById('setup-banner');
+  if (configured) {
+    banner.className = 'setup-banner configured';
+    banner.innerHTML = `
+      <div class="setup-banner-icon">✅</div>
+      <div class="setup-banner-text">
+        <div class="setup-banner-title">EmailJS is active</div>
+        <div class="setup-banner-desc">Your emails are being delivered to real inboxes. Update credentials below if needed.</div>
+      </div>`;
+    document.getElementById('setup-clear-btn').style.display = 'block';
+    document.getElementById('save-btn-text').textContent = 'Update Credentials';
+  } else {
+    banner.className = 'setup-banner not-configured';
+    banner.innerHTML = `
+      <div class="setup-banner-icon">⚡</div>
+      <div class="setup-banner-text">
+        <div class="setup-banner-title">Connect EmailJS to send real emails</div>
+        <div class="setup-banner-desc">
+          Get free credentials at <a href="https://emailjs.com" target="_blank">emailjs.com</a> — 200 emails/month free.
+          ${isFirst ? '<br>You can skip this and add it later.' : ''}
+        </div>
+      </div>`;
+    document.getElementById('setup-clear-btn').style.display = 'none';
+    document.getElementById('save-btn-text').textContent = 'Save & Activate';
+  }
+
+  // Close button & skip button
+  document.getElementById('setup-close-btn').style.display = isFirst ? 'none' : 'flex';
+  document.getElementById('setup-skip-btn').style.display  = 'block';
+  document.getElementById('setup-skip-btn').textContent    = isFirst ? 'Skip for now' : 'Cancel';
+
+  document.getElementById('setup-modal').classList.add('open');
+}
+
+window.closeSetup = () => {
+  document.getElementById('setup-modal').classList.remove('open');
+};
+
+window.saveEmailJSConfig = () => {
+  const pub  = document.getElementById('ej-pubkey').value.trim();
+  const svc  = document.getElementById('ej-service').value.trim();
+  const tmpl = document.getElementById('ej-template').value.trim();
+  const err  = document.getElementById('setup-error');
+  err.textContent = '';
+  if (!pub||!svc||!tmpl) { err.textContent='Please fill in all three fields.'; return; }
+  saveCfg({ publicKey:pub, serviceId:svc, templateId:tmpl });
+  initEJ();
+  closeSetup();
+  showToast('✅ EmailJS connected! Emails will now be delivered.');
+};
+
+window.clearEmailJSConfig = () => {
+  localStorage.removeItem(LS_KEY);
+  initEJ();
+  closeSetup();
+  showToast('Credentials removed.');
+};
+
+// ── Tracking pixel ────────────────────────────────────
+async function handleTrackingPixel() {
+  const msgId = new URLSearchParams(window.location.search).get('track');
+  if (!msgId) return;
+  try { await updateDoc(doc(db,'messages',msgId),{read:true,readAt:serverTimestamp()}); } catch{}
+  window.history.replaceState({},'',window.location.pathname);
+}
+
+// ── Thread ID ─────────────────────────────────────────
+function mkTid(a,b,s) {
+  return [a,b].map(x=>x.toLowerCase()).sort().join('|')+'|'+(s||'').trim().toLowerCase();
+}
+
+// ── Listen threads ────────────────────────────────────
+function listenThreads() {
+  if (unsubThreads) unsubThreads();
+  const col=collection(db,'messages');
+  const q1=query(col,where('from','==',currentUser.email),orderBy('createdAt','desc'));
+  const q2=query(col,where('to','==',currentUser.email),orderBy('createdAt','desc'));
+  const map={};let d1=false,d2=false;
+  const rebuild=()=>{allThreads=Object.values(map).sort((a,b)=>b.ts-a.ts);renderList();};
+  unsubThreads=onSnapshot(q1,snap=>{
+    snap.forEach(d=>{
+      const m=d.data(),t=mkTid(m.from,m.to,m.subject),ts=m.createdAt?.seconds||0;
+      if(!map[t]||ts>map[t].ts) map[t]={id:t,subject:m.subject,other:m.to,otherName:m.toName||m.to,
+        lastMsg:m.body,ts,dir:'sent',read:m.read||false,unread:false};
+    });d1=true;if(d2)rebuild();
+  });
+  onSnapshot(q2,snap=>{
+    snap.forEach(d=>{
+      const m=d.data(),t=mkTid(m.from,m.to,m.subject),ts=m.createdAt?.seconds||0;
+      if(!map[t]||ts>map[t].ts) map[t]={id:t,subject:m.subject,other:m.from,otherName:m.fromName||m.from,
+        lastMsg:m.body,ts,dir:'recv',read:m.read||false,unread:!m.read};
+      else if(!m.read) map[t].unread=true;
+    });d2=true;if(d1)rebuild();
+  });
+}
+
+// ── Render list ───────────────────────────────────────
+function renderList() {
+  const q=document.getElementById('search-input').value.toLowerCase();
+  const dd={};
+  let items=allThreads.filter(t=>{if(dd[t.id])return false;dd[t.id]=true;return true;});
+  if(currentTab==='inbox') items=items.filter(t=>t.dir==='recv');
+  if(currentTab==='sent')  items=items.filter(t=>t.dir==='sent');
+  if(q) items=items.filter(t=>t.subject.toLowerCase().includes(q)||t.other.toLowerCase().includes(q)||(t.lastMsg||'').toLowerCase().includes(q));
+  threadList.innerHTML='';
+  if(!items.length){threadList.innerHTML='<div style="padding:2rem;text-align:center;color:var(--text3);font-size:.83rem">No messages</div>';return;}
+  items.forEach(t=>{
+    const div=document.createElement('div');
+    div.className='thread-item'+(t.unread?' unread':'')+(activeThread?.id===t.id?' active':'');
+    div.onclick=()=>openThread(t);
+    const col=strColor(t.other),init=(t.otherName||t.other).slice(0,2).toUpperCase();
+    div.innerHTML=`
+      <div class="thread-av" style="background:${col}">${init}</div>
+      <div class="thread-info">
+        <div class="thread-sender">${esc(t.otherName||t.other)}</div>
+        <div class="thread-subj">${esc(t.subject)} · ${esc(t.lastMsg||'')}</div>
+      </div>
+      <div class="thread-right">
+        <span class="thread-time">${timeAgo(t.ts)}</span>
+        ${t.unread?'<div class="unread-dot"></div>':''}
+      </div>`;
+    threadList.appendChild(div);
+  });
+}
+
+window.setTab=(tab,el)=>{currentTab=tab;document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');renderList();};
+window.filterThreads=renderList;
+
+// ── Open thread ───────────────────────────────────────
+async function openThread(t) {
+  activeThread=t;renderList();
+  document.getElementById('chat-name').textContent=t.otherName||t.other;
+  document.getElementById('chat-email').textContent=t.other;
+  document.getElementById('chat-subj').textContent=t.subject;
+  emptyState.style.display='none';chatView.style.display='flex';
+  document.getElementById('sidebar').classList.add('hidden');
+  if(unsubMessages)unsubMessages();chatMsgs.innerHTML='';
+  const q=query(collection(db,'messages'),where('threadId','==',t.id),orderBy('createdAt','asc'));
+  unsubMessages=onSnapshot(q,async snap=>{
+    await Promise.all(snap.docs.filter(d=>d.data().to===currentUser.email&&!d.data().read)
+      .map(d=>updateDoc(doc(db,'messages',d.id),{read:true,readAt:serverTimestamp()})));
+    chatMsgs.innerHTML='';
+    snap.docs.forEach(d=>{
+      const m=d.data(),isSent=m.from===currentUser.email;
+      const ts=m.createdAt?.toDate?.()||new Date((m.createdAt?.seconds||0)*1000);
+      const time=ts.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+      const row=document.createElement('div');
+      row.className='msg-row '+(isSent?'sent':'recv');
+      const tick=isSent?(m.read?`<span class="ticks double">${doubleTick()}</span>`:`<span class="ticks single">${singleTick()}</span>`):'';
+      row.innerHTML=isSent
+        ?`<div class="bubble">${esc(m.body)}</div><div class="msg-meta">${time} ${tick}</div>`
+        :`<div class="msg-sender-name">${esc(m.fromName||m.from)}</div><div class="bubble">${esc(m.body)}</div><div class="msg-meta">${time}</div>`;
+      chatMsgs.appendChild(row);
+    });
+    chatMsgs.scrollTop=chatMsgs.scrollHeight;
+  });
+}
+
+window.closeChat=()=>{
+  document.getElementById('sidebar').classList.remove('hidden');
+  chatView.style.display='none';emptyState.style.display='flex';activeThread=null;
+};
+
+// ── Send message ──────────────────────────────────────
+async function sendMessage(toEmail,subject,body,existingTid) {
+  const from=currentUser.email,fromName=currentUser.displayName||from;
+  const threadId=existingTid||mkTid(from,toEmail,subject);
+  if(!hasCfg()){showToast('⚠️ Set up EmailJS first');setTimeout(()=>openSetup(false),400);return false;}
+  let docRef;
+  try {
+    docRef=await addDoc(collection(db,'messages'),{
+      from,fromName,to:toEmail.toLowerCase().trim(),toName:toEmail,
+      subject,body,threadId,read:false,createdAt:serverTimestamp()
+    });
+  } catch(e){showToast('Save failed: '+e.message);return false;}
+  const cfg=loadCfg();
+  const trackUrl=`https://us-central1-esender-cea08.cloudfunctions.net/track?id=${docRef.id}&t=${Date.now()}`;
+  try {
+    await window.emailjs.send(cfg.serviceId,cfg.templateId,{
+      from_name:fromName,from_email:from,to_email:toEmail,
+      subject,message:body,tracking_pixel:trackUrl,reply_to:from
+    });
+  } catch(e){showToast('⚠️ Delivery failed: '+e.message);}
+  return true;
+}
+
+// ── Reply / Compose ───────────────────────────────────
+window.sendReply=async()=>{
+  if(!activeThread)return;
+  const inp=document.getElementById('reply-input'),body=inp.value.trim();
+  if(!body)return;
+  if(!hasCfg()){showToast('⚠️ Set up EmailJS first');setTimeout(()=>openSetup(false),400);return;}
+  inp.value='';autoResize(inp);
+  await sendMessage(activeThread.other,activeThread.subject,body,activeThread.id);
+};
+window.handleReplyKey=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendReply();}};
+
+window.sendEmail=async()=>{
+  const to=document.getElementById('to-input').value.trim();
+  const subj=document.getElementById('subject-input').value.trim();
+  const body=document.getElementById('body-input').value.trim();
+  const err=document.getElementById('compose-error'),btn=document.getElementById('send-btn-modal');
+  err.textContent='';
+  if(!to||!subj||!body){err.textContent='All fields are required.';return;}
+  if(!/\S+@\S+\.\S+/.test(to)){err.textContent='Please enter a valid email.';return;}
+  if(!hasCfg()){closeCompose();showToast('⚠️ Set up EmailJS first');setTimeout(()=>openSetup(false),400);return;}
+  btn.disabled=true;btn.textContent='Sending…';
+  const ok=await sendMessage(to,subj,body);
+  btn.disabled=false;btn.textContent='Send Email ✉️';
+  if(ok){closeCompose();showToast('✉️ Sent to inbox!');}
+};
+
+window.openCompose=()=>{
+  document.getElementById('compose-modal').classList.add('open');
+  setTimeout(()=>document.getElementById('to-input').focus(),100);
+};
+window.closeCompose=()=>{
+  document.getElementById('compose-modal').classList.remove('open');
+  ['to-input','subject-input','body-input'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('compose-error').textContent='';
+};
+document.getElementById('compose-modal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeCompose();});
+document.getElementById('setup-modal').addEventListener('click',e=>{if(e.target===e.currentTarget&&!isFirstOpen)closeSetup();});
+
+// ── Helpers ───────────────────────────────────────────
+function singleTick(){return`<svg viewBox="0 0 16 12" fill="none"><polyline points="1,6 5,10 13,2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;}
+function doubleTick(){return`<svg viewBox="0 0 22 12" fill="none"><polyline points="1,6 5,10 13,2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="9,6 13,10 21,2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');}
+function strColor(s){const c=['#7c6fff','#a78bfa','#22d3a0','#f59e0b','#ef4444','#3b82f6','#ec4899','#14b8a6'];let h=0;for(let i=0;i<s.length;i++)h=s.charCodeAt(i)+((h<<5)-h);return c[Math.abs(h)%c.length];}
+function timeAgo(sec){if(!sec)return'';const d=Date.now()/1000-sec;if(d<60)return'now';if(d<3600)return Math.floor(d/60)+'m';if(d<86400)return Math.floor(d/3600)+'h';if(d<604800)return Math.floor(d/86400)+'d';return new Date(sec*1000).toLocaleDateString([],{month:'short',day:'numeric'});}
+window.autoResize=el=>{el.style.height='auto';el.style.height=Math.min(el.scrollHeight,120)+'px';};
+window.showToast=msg=>{const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3200);};
+</script>
+</body>
+</html>

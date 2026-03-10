@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>MailFlow</title>
+</head>
+<body>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, doc, updateDoc, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyA77Bpk8OBF4Gz7RpdHBy_gENo7oczH2qo",
+  authDomain: "esender-cea08.firebaseapp.com",
+  projectId: "esender-cea08",
+  storageBucket: "esender-cea08.firebasestorage.app",
+  messagingSenderId: "311971260796",
+  appId: "1:311971260796:web:1dfbe8bf12cfd9d08a1cf9"
+};
+
+const app = initializeApp(firebaseConfig);
+const db  = getFirestore(app);
+
+const msgId = new URLSearchParams(window.location.search).get('id');
+if (msgId) {
+  try {
+    await updateDoc(doc(db, 'messages', msgId), {
+      read: true,
+      readAt: serverTimestamp()
+    });
+  } catch(e) {}
+}
+
+// Return a 1x1 transparent gif
+const img = new Image();
+img.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+document.body.appendChild(img);
+</script>
+</body>
+</html>

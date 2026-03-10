@@ -1,0 +1,8 @@
+{
+  "appId": "com.mailflow.app",
+  "appName": "MailFlow",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
